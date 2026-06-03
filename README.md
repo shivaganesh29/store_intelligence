@@ -138,4 +138,4 @@ tests/      pytest suite with prompt blocks
 docs/       DESIGN.md · CHOICES.md
 ```
 
-See **[docs/DESIGN.md](docs/DESIGN.md)** for architecture and AI-assisted decisions, **[docs/CHOICES.md](docs/CHOICES.md)** for the three key trade-offs, and **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)** for the full module-by-module technical reference (every component, every decision, failure modes, and interview-prep Q&A).
+See **[docs/DESIGN.md](docs/DESIGN.md)** for architecture and AI-assisted decisions, **[docs/CHOICES.md](docs/CHOICES.md)** for the three key trade-offs, and **[docs/IMPLEMENTATION.md](docs/IMPLEMENTATION.md)** for the full module-by-module technical reference (every component, every decision, failure modes.
