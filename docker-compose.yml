@@ -1,0 +1,87 @@
+# `docker compose up` starts the Intelligence API with zero manual steps
+# (acceptance gate #1). Optional profiles add a one-shot demo seeder and the
+# detection pipeline — neither is needed for the API to come up.
+services:
+  api:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    image: store-intelligence-api
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      SI_DB_PATH: /data/store_intelligence.db
+      SI_POS_PATH: /app/data/pos_transactions.csv
+      SI_LAYOUT: /app/data/store_layout.json
+      SI_LOG_LEVEL: INFO
+    volumes:
+      - si_data:/data
+    restart: unless-stopped
+
+  # Optional: replay sample events into a running API for an instant demo.
+  #   docker compose --profile demo run --rm seed
+  seed:
+    image: store-intelligence-api
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SI_API_URL: http://api:8000
+    entrypoint: ["python", "-m", "scripts.replay_events",
+                 "--api", "http://api:8000",
+                 "--events", "data/sample_events.jsonl",
+                 "--speed", "50"]
+    volumes:
+      - ./data:/app/data:ro
+      - ./scripts:/app/scripts:ro
+    profiles: ["demo"]
+
+  # Optional: run the CV detection pipeline against mounted clips, streaming
+  # events to the API.  docker compose --profile detect run --rm pipeline
+  pipeline:
+    build:
+      context: .
+      dockerfile: pipeline/Dockerfile
+    image: store-intelligence-pipeline
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SI_LAYOUT: /app/data/store_layout.json
+    command: ["--clips-dir", "/clips", "--out", "/app/data/events.jsonl",
+              "--api", "http://api:8000", "--max-seconds", "60"]
+    volumes:
+      - ${CLIPS_DIR:-./clips}:/clips:ro
+      - ./data:/app/data
+    profiles: ["detect"]
+
+  # Production LIVE mode: ingest store RTSP cameras in real time → API.
+  # Set the camera URLs in a .env file or the environment, then:
+  #   docker compose --profile live up live
+  # Each SI_RTSP_<CAM_ID> maps a camera to its stream; cameras without a URL are
+  # skipped. The container shares one SessionManager across all cameras.
+  live:
+    build:
+      context: .
+      dockerfile: pipeline/Dockerfile
+    image: store-intelligence-pipeline
+    entrypoint: ["python", "-m", "pipeline.live"]
+    command: ["--api", "http://api:8000", "--cameras", "CAM_3", "CAM_2", "CAM_5"]
+    depends_on:
+      api:
+        condition: service_healthy
+    environment:
+      SI_LAYOUT: /app/data/store_layout.json
+      SI_RTSP_CAM_3: ${SI_RTSP_CAM_3:-}
+      SI_RTSP_CAM_2: ${SI_RTSP_CAM_2:-}
+      SI_RTSP_CAM_5: ${SI_RTSP_CAM_5:-}
+      SI_RTSP_CAM_1: ${SI_RTSP_CAM_1:-}
+      SI_RTSP_CAM_4: ${SI_RTSP_CAM_4:-}
+      SI_REORDER_DELAY: ${SI_REORDER_DELAY:-1.0}
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+    profiles: ["live"]
+
+volumes:
+  si_data:

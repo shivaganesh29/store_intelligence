@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.coverage
+.git/
+clips/
+*.mp4
+data/*.db
+data/events.jsonl
+yolov8*.pt

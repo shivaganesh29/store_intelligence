@@ -1,0 +1,87 @@
+{
+  "store_id": "ST1008",
+  "store_name": "Brigade_Bangalore",
+  "city": "Bangalore",
+  "timezone": "Asia/Kolkata",
+  "open_hours": { "open": "11:00", "close": "22:00" },
+  "_notes": "Polygons are in NORMALISED image coordinates (0..1) so they are resolution independent. They were calibrated from a sample frame of each camera (see scripts/extract_frames.sh). Tune them per-store without touching code. The clip timestamp overlay reads 10/04/2026 ~20:10 IST; clip_start_utc is derived from that overlay (IST = UTC+5:30) so emitted event timestamps align with the POS export for that day.",
+  "_live_notes": "For production LIVE mode (python -m pipeline.live), give each camera an RTSP source via a \"rtsp_url\" field here OR the env var SI_RTSP_<CAM_ID> (env wins). Example: \"rtsp_url\": \"rtsp://user:pass@10.0.0.21:554/Streaming/Channels/101\". Live mode stamps events with wall-clock time and shares one SessionManager across all cameras. With no URLs set, use --simulate to treat the recorded clips as live cameras.",
+  "staff": {
+    "uniform_description": "Store staff wear a dark/black top.",
+    "uniform_value_max": 70,
+    "uniform_saturation_max": 80,
+    "_comment": "HSV Value/Saturation thresholds on the torso crop. A dark, low-saturation torso => candidate staff. Combined with the back_office presence rule and the all-zones-mover rule in pipeline/staff.py."
+  },
+  "cameras": {
+    "CAM_1": {
+      "role": "main_floor",
+      "clip": "CAM 1.mp4",
+      "fps": 29.97,
+      "clip_start_utc": "2026-04-10T14:40:27Z",
+      "_overlay": "20:11:27 IST observed at t=60s"
+    },
+    "CAM_2": {
+      "role": "main_floor",
+      "clip": "CAM 2.mp4",
+      "fps": 29.97,
+      "clip_start_utc": "2026-04-10T14:40:02Z",
+      "_overlay": "20:11:02 IST observed at t=60s"
+    },
+    "CAM_3": {
+      "role": "entry",
+      "clip": "CAM 3.mp4",
+      "fps": 29.97,
+      "clip_start_utc": "2026-04-10T14:40:00Z",
+      "_overlay": "entrance threshold camera"
+    },
+    "CAM_4": {
+      "role": "back_office",
+      "clip": "CAM 4.mp4",
+      "fps": 25.0,
+      "clip_start_utc": "2026-04-10T14:39:45Z",
+      "_overlay": "20:10:45 IST observed at t=60s; staff/stock area, excluded from customer floor"
+    },
+    "CAM_5": {
+      "role": "billing",
+      "clip": "CAM 5.mp4",
+      "fps": 25.0,
+      "clip_start_utc": "2026-04-10T14:39:47Z",
+      "_overlay": "20:10:47 IST observed at t=60s"
+    }
+  },
+  "entry_line": {
+    "CAM_3": {
+      "line": [[0.28, 0.30], [1.0, 0.55]],
+      "inside_is_below": true,
+      "_comment": "Threshold line across the glass-door opening. Foot-point crossing from above->below the line = inbound (ENTRY); below->above = outbound (EXIT)."
+    }
+  },
+  "zones": {
+    "CAM_1": [
+      { "name": "THE_FACE_SHOP", "sku_zone": "KOREAN_SKINCARE", "polygon": [[0.00, 0.20], [0.45, 0.18], [0.45, 0.62], [0.00, 0.66]] },
+      { "name": "GOOD_VIBES", "sku_zone": "NATURALS", "polygon": [[0.45, 0.16], [0.78, 0.16], [0.78, 0.55], [0.45, 0.58]] },
+      { "name": "FOH_DISPLAY", "sku_zone": "FRONT_OF_HOUSE", "polygon": [[0.22, 0.66], [0.72, 0.66], [0.72, 1.0], [0.22, 1.0]] }
+    ],
+    "CAM_2": [
+      { "name": "LAKME", "sku_zone": "MAKEUP", "polygon": [[0.38, 0.10], [0.58, 0.10], [0.58, 0.50], [0.38, 0.50]] },
+      { "name": "FACES_CANADA", "sku_zone": "MAKEUP", "polygon": [[0.58, 0.10], [0.80, 0.10], [0.80, 0.52], [0.58, 0.52]] },
+      { "name": "MAYBELLINE", "sku_zone": "MAKEUP", "polygon": [[0.80, 0.10], [1.00, 0.12], [1.00, 0.55], [0.80, 0.55]] },
+      { "name": "PMU", "sku_zone": "SERVICES", "polygon": [[0.00, 0.10], [0.18, 0.10], [0.18, 0.60], [0.00, 0.60]] },
+      { "name": "MAKEUP_UNIT", "sku_zone": "TRIAL", "polygon": [[0.18, 0.55], [0.55, 0.55], [0.55, 1.0], [0.18, 1.0]] }
+    ],
+    "CAM_3": [
+      { "name": "VESTIBULE", "sku_zone": "ENTRANCE", "polygon": [[0.20, 0.25], [0.75, 0.20], [0.95, 0.85], [0.10, 0.95]] }
+    ],
+    "CAM_4": [
+      { "name": "BACK_OFFICE", "sku_zone": "STAFF_ONLY", "polygon": [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]] }
+    ],
+    "CAM_5": [
+      { "name": "CASH_COUNTER", "sku_zone": "BILLING", "polygon": [[0.05, 0.20], [0.55, 0.20], [0.55, 1.0], [0.05, 1.0]] },
+      { "name": "ACCESSORIES", "sku_zone": "IMPULSE", "polygon": [[0.62, 0.10], [1.0, 0.10], [1.0, 1.0], [0.62, 1.0]] }
+    ]
+  },
+  "billing_zone": {
+    "camera": "CAM_5",
+    "zone_name": "CASH_COUNTER"
+  }
+}

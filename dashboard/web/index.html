@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Store Intelligence — Live</title>
+<style>
+  :root { --bg:#0f1020; --card:#1a1b35; --ink:#e8e8f5; --muted:#9aa0c7;
+          --accent:#7b5cff; --good:#39d98a; --warn:#ffb020; --crit:#ff5470; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:14px/1.4 system-ui,Segoe UI,Roboto,sans-serif; }
+  header { display:flex; align-items:center; gap:14px; padding:16px 24px;
+           background:linear-gradient(90deg,#241a4d,#14152b); }
+  header h1 { font-size:18px; margin:0; }
+  .pill { font-size:12px; padding:3px 10px; border-radius:999px; background:#2a2c52; color:var(--muted); }
+  .pill.live { background:rgba(57,217,138,.15); color:var(--good); }
+  .pill.stale { background:rgba(255,84,112,.15); color:var(--crit); }
+  main { display:grid; grid-template-columns:repeat(12,1fr); gap:16px; padding:24px; }
+  .card { background:var(--card); border-radius:14px; padding:18px; border:1px solid #2a2c52; }
+  .card h2 { font-size:12px; text-transform:uppercase; letter-spacing:.08em; color:var(--muted); margin:0 0 12px; }
+  .span3{grid-column:span 3} .span4{grid-column:span 4} .span6{grid-column:span 6}
+  .span8{grid-column:span 8} .span12{grid-column:span 12}
+  .kpi { font-size:40px; font-weight:700; }
+  .kpi small { font-size:14px; color:var(--muted); font-weight:400; }
+  .row { display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #23254a; }
+  .row:last-child{border-bottom:none}
+  .bar { height:26px; border-radius:6px; background:var(--accent); display:flex; align-items:center; padding:0 8px; color:#fff; font-size:12px; white-space:nowrap; }
+  .drop { color:var(--crit); font-size:12px; margin-left:8px; }
+  .heat { display:flex; flex-wrap:wrap; gap:8px; }
+  .cell { border-radius:8px; padding:10px; min-width:120px; flex:1; }
+  .anom { padding:8px 10px; border-radius:8px; margin-bottom:8px; border-left:4px solid var(--muted); background:#20224a; }
+  .anom.INFO{border-color:var(--muted)} .anom.WARN{border-color:var(--warn)} .anom.CRITICAL{border-color:var(--crit)}
+  .anom .t{font-weight:600} .anom .a{color:var(--muted); font-size:12px}
+  .muted{color:var(--muted)} .good{color:var(--good)} .warn{color:var(--warn)} .crit{color:var(--crit)}
+  footer{padding:8px 24px; color:var(--muted); font-size:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>🛍️ Store Intelligence</h1>
+  <span class="pill" id="store">store —</span>
+  <span class="pill" id="feed">feed —</span>
+  <span class="pill" id="updated">updated —</span>
+  <span class="pill" id="conf"></span>
+</header>
+<main>
+  <div class="card span3"><h2>Unique Visitors (today)</h2><div class="kpi" id="visitors">—</div></div>
+  <div class="card span3"><h2>Conversion Rate</h2><div class="kpi good" id="conv">—</div></div>
+  <div class="card span3"><h2>Queue Depth (now)</h2><div class="kpi" id="queue">—</div></div>
+  <div class="card span3"><h2>Abandonment</h2><div class="kpi warn" id="abandon">—</div></div>
+
+  <div class="card span6"><h2>Conversion Funnel (sessions)</h2><div id="funnel"></div></div>
+  <div class="card span6"><h2>Active Anomalies</h2><div id="anoms"><span class="muted">none</span></div></div>
+
+  <div class="card span8"><h2>Zone Heatmap (intensity 0–100)</h2><div class="heat" id="heat"></div></div>
+  <div class="card span4"><h2>Avg Dwell / Zone</h2><div id="dwell"></div></div>
+</main>
+<footer>North Star: offline-store conversion rate · auto-refresh every 2s · data flows pipeline → API → this page</footer>
+
+<script>
+const params = new URLSearchParams(location.search);
+const STORE = params.get("store") || "ST1008";
+const API = params.get("api") || "";   // same-origin when served by the API
+document.getElementById("store").textContent = "store " + STORE;
+
+const f = (u) => fetch(API + u).then(r => r.json());
+const pct = (x) => (100 * x).toFixed(1) + "%";
+
+async function tick() {
+  try {
+    const [m, fn, hm, an, h] = await Promise.all([
+      f(`/stores/${STORE}/metrics`), f(`/stores/${STORE}/funnel`),
+      f(`/stores/${STORE}/heatmap`), f(`/stores/${STORE}/anomalies`), f(`/health`),
+    ]);
+    document.getElementById("visitors").innerHTML = m.unique_visitors + " <small>visitors</small>";
+    document.getElementById("conv").textContent = pct(m.conversion_rate);
+    document.getElementById("queue").textContent = m.current_queue_depth;
+    document.getElementById("abandon").textContent = pct(m.abandonment_rate);
+    document.getElementById("conf").textContent = m.data_confidence ? "" : "low-confidence sample";
+    document.getElementById("conf").className = "pill " + (m.data_confidence ? "" : "stale");
+
+    // funnel
+    const maxS = Math.max(1, ...fn.stages.map(s => s.sessions));
+    document.getElementById("funnel").innerHTML = fn.stages.map(s => `
+      <div class="row"><div style="flex:1">
+        <div class="bar" style="width:${Math.max(8, 100 * s.sessions / maxS)}%">${s.stage}: ${s.sessions}</div>
+      </div>${s.drop_off_pct > 0 ? `<span class="drop">▼ ${s.drop_off_pct}%</span>` : ""}</div>`).join("");
+
+    // heatmap
+    document.getElementById("heat").innerHTML = (hm.cells.length ? hm.cells : []).map(c => {
+      const a = (c.intensity / 100);
+      const bg = `rgba(123,92,255,${0.15 + 0.85 * a})`;
+      return `<div class="cell" style="background:${bg}">
+        <div style="font-weight:600">${c.zone_id}</div>
+        <div class="muted">${c.intensity.toFixed(0)} · ${c.visits} visits</div></div>`;
+    }).join("") || '<span class="muted">no zone data yet</span>';
+
+    // dwell
+    document.getElementById("dwell").innerHTML = m.avg_dwell_per_zone.slice(0, 8).map(z =>
+      `<div class="row"><span>${z.zone_id}</span><span class="muted">${(z.avg_dwell_ms/1000).toFixed(1)}s</span></div>`
+    ).join("") || '<span class="muted">—</span>';
+
+    // anomalies
+    document.getElementById("anoms").innerHTML = an.anomalies.length ? an.anomalies.map(a => `
+      <div class="anom ${a.severity}"><div class="t">${a.type} <span class="${a.severity==='CRITICAL'?'crit':a.severity==='WARN'?'warn':'muted'}">[${a.severity}]</span></div>
+      <div>${a.detail}</div><div class="a">→ ${a.suggested_action}</div></div>`).join("")
+      : '<span class="muted">none — all clear</span>';
+
+    // feed health
+    const store = (h.stores || []).find(s => s.store_id === STORE);
+    const feed = document.getElementById("feed");
+    if (store) {
+      feed.textContent = store.stale_feed ? `STALE_FEED (${store.lag_seconds}s)` : `live (${store.lag_seconds}s lag)`;
+      feed.className = "pill " + (store.stale_feed ? "stale" : "live");
+    }
+    document.getElementById("updated").textContent = "updated " + new Date().toLocaleTimeString();
+  } catch (e) {
+    document.getElementById("feed").textContent = "API unreachable";
+    document.getElementById("feed").className = "pill stale";
+  }
+}
+tick(); setInterval(tick, 2000);
+</script>
+</body>
+</html>
